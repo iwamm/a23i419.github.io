@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4択問題集アプリ（モジュール分割対応）</title>
+  <!-- Tailwind CSS（レスポンシブ・UIスタイリング用） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- CSV解析用ライブラリ (PapaParse) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- フォント (Inter & 日本語サンセリフ) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================
+       デザイン設定（カスタマイズ用CSS変数）
+       ========================================= */
+    :root {
+      --bg-color: #f5f7fa;
+      --card-bg: #ffffff;
+      --text-main: #1f2937;
+      --text-sub: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --border-color: #e5e7eb;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+    }
+
+    /* 画面切り替え用の共通アニメーション */
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* 選択肢の正誤ハイライト */
+    .choice-btn.correct {
+      background-color: #ecfdf5 !important;
+      border-color: #10b981 !important;
+      color: #065f46 !important;
+      font-weight: 700;
+    }
+
+    .choice-btn.wrong {
+      background-color: #fef2f2 !important;
+      border-color: #ef4444 !important;
+      color: #991b1b !important;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col items-center px-4 py-6 antialiased">
+
+  <!-- =========================================
+       アプリ本体
+       ========================================= -->
+  <main id="workspace-preview" class="w-full max-w-[520px]">
+    <div class="bg-white w-full p-6 sm:p-8 rounded-xl shadow-sm border border-gray-200/80">
+      <div>
+        <button type="button"
+          style="border: 2px solid #636363; border-radius: 8px; background-color: #ffffff; color: #000000; padding: 6px 10px; font-weight: bold; cursor: pointer;"><a
+            href="index.html">←🏠ホーム画面へ</a></button>
+      </div>
+
+      <!-- 1. ホーム画面 -->
+      <section id="home-screen" class="screen active">
+        <div class="text-center mb-6">
+          <h1 id="app-title" class="text-2xl font-bold tracking-tight text-gray-900 mb-2">4択問題集</h1>
+          <p id="app-desc" class="text-sm text-gray-500">問題を選択して学習をスタートしましょう</p>
+        </div>
+
+        <!-- 現在のデータソース表示 -->
+        <div id="source-notice"
+          class="hidden text-center text-xs text-gray-500 bg-gray-100 px-3 py-1.5 rounded-full mx-auto mb-5 w-fit">
+        </div>
+
+        <!-- エラー・通知メッセージ -->
+        <div id="home-message" class="hidden p-3 rounded-lg text-sm mb-4 leading-relaxed"></div>
+
+        <!-- ステータスボックス -->
+        <div class="bg-gray-50 rounded-xl p-4 mb-6 grid grid-cols-2 divide-x divide-gray-200 text-center">
+          <div class="px-2">
+            <span class="block text-xs text-gray-500">収録問題数</span>
+            <span id="total-count" class="block text-xl font-bold text-gray-900 mt-1">-</span>
+          </div>
+          <div class="px-2">
+            <span class="block text-xs text-gray-500">復習リスト</span>
+            <span id="wrong-count" class="block text-xl font-bold text-gray-900 mt-1">0問</span>
+          </div>
+        </div>
+
+        <!-- メインアクション -->
+        <div class="flex flex-col gap-3">
+          <button id="start-normal-btn" type="button" onclick="startNormalQuiz()" disabled
+            class="w-full py-3.5 px-4 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors">
+            通常モードでスタート
+          </button>
+
+          <button id="start-review-btn" type="button" onclick="startReviewQuiz()"
+            class="hidden w-full py-3.5 px-4 rounded-lg text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 transition-colors">
+            間違えた問題を復習する
+          </button>
+
+          <!-- 外部モジュール関数 WordMemo.open() を呼び出すボタン
+          <button type="button" onclick="WordMemo.open()"
+            class="w-full py-3 px-4 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 transition-colors">
+            単語メモを開く
+          </button>
+          -->
+
+          <div class="text-center mt-1">
+            <button id="clear-storage-btn" type="button" onclick="openResetModal()"
+              class="hidden text-xs text-gray-500 hover:text-gray-800 underline p-1.5">
+              復習リストをリセット
+            </button>
+          </div>
+        </div>
+
+        <!-- 手元のCSVファイル読み込み補助 -->
+        <div class="mt-7 pt-4 border-t border-gray-200 flex items-center justify-between gap-3 flex-wrap">
+          <span class="text-xs text-gray-500">手元のCSVファイルで試す</span>
+          <label for="csv-file-input"
+            class="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 hover:text-gray-900 transition-colors">
+            CSVを選択
+          </label>
+          <input type="file" id="csv-file-input" accept=".csv" class="hidden">
+        </div>
+      </section>
+
+      <!-- 2. クイズ画面 -->
+      <section id="quiz-screen" class="screen">
+        <div class="flex justify-between items-center mb-5 text-xs">
+          <span id="mode-badge" class="px-3 py-1 rounded-full font-bold bg-blue-50 text-blue-600">通常モード</span>
+          <span id="progress-text" class="text-gray-500 font-semibold">1 / 5</span>
+          <button type="button" onclick="goHome()" class="text-gray-500 hover:text-gray-900 underline p-1">ホームへ</button>
+        </div>
+
+        <h2 id="question" class="text-lg font-bold leading-relaxed text-gray-900 mb-4"></h2>
+
+        <div id="image-area" class="hidden text-center my-4">
+          <img id="quiz-image" src="" alt="問題画像"
+            class="max-w-full max-h-56 mx-auto rounded-lg border border-gray-200 bg-gray-50 object-contain">
+        </div>
+
+        <div id="choices" class="flex flex-col gap-2.5 mt-4"></div>
+
+        <div id="result-feedback" class="mt-5 text-sm font-bold text-center min-h-[24px]"></div>
+
+        <!-- 外部モジュール関数 WordMemo.add() の連携デモボタン-->
+        <div id="quick-memo-area" class="hidden mt-3 text-center">
+          <button id="quick-memo-btn" type="button" onclick="addCurrentAnswerToMemo()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-60 disabled:cursor-default transition-colors">
+            ＋ 正解を単語メモに追加
+          </button>
+        </div>
+
+        <button id="next-btn" type="button" onclick="nextQuestion()"
+          class="hidden w-full mt-4 py-3.5 px-4 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+          次の問題へ
+        </button>
+      </section>
+
+      <!-- 3. 結果画面 -->
+      <section id="result-screen" class="screen text-center">
+        <h2 class="text-xl font-bold text-gray-900 mb-2">クイズ終了</h2>
+        <div id="final-score" class="text-3xl font-bold text-blue-600 my-3">0 / 0 問正解</div>
+        <p id="final-sub" class="text-sm text-gray-500 mb-6"></p>
+
+        <div class="flex flex-col gap-2.5">
+          <button id="result-review-btn" type="button" onclick="startReviewQuiz()"
+            class="hidden w-full py-3.5 px-4 rounded-lg text-sm font-semibold text-white bg-orange-600 hover:bg-orange-700 transition-colors">
+            間違えた問題を復習する
+          </button>
+          <button type="button" onclick="startNormalQuiz()"
+            class="w-full py-3.5 px-4 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+            もう一度最初から解く
+          </button>
+          <button type="button" onclick="goHome()"
+            class="w-full py-3 px-4 rounded-lg text-sm font-semibold text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 transition-colors">
+            ホームに戻る
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- モジュール連携の補足ガイド
+    <p class="text-center text-xs text-gray-500 mt-4 leading-relaxed">
+      右下の「単語メモ」ボタンおよび解答後の「正解を単語メモに追加」は、<br class="hidden sm:inline">
+      独立した <code class="bg-gray-200/70 px-1.5 py-0.5 rounded text-gray-800">WordMemo</code> モジュールの関数を呼び出して動作しています。
+    </p>
+  </main>
+  -->
+
+    <!-- =========================================
+       復習リストリセット確認モーダル（confirm()の代替）
+       ========================================= -->
+    <div id="reset-modal" class="hidden fixed inset-0 bg-gray-900/45 items-center justify-center p-4 z-[100]"
+      role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+      <div class="bg-white w-full max-w-sm p-6 rounded-xl shadow-xl text-center">
+        <h3 id="reset-modal-title" class="text-base font-bold text-gray-900 mb-2">復習リストをリセット</h3>
+        <p class="text-sm text-gray-500 mb-5">保存されている間違えた問題の履歴を削除します。よろしいですか？</p>
+        <div class="flex gap-2.5">
+          <button type="button" onclick="closeResetModal()"
+            class="flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50">
+            キャンセル
+          </button>
+          <button type="button" onclick="confirmClearWrongQuestions()"
+            class="flex-1 py-2.5 px-4 rounded-lg text-sm font-semibold text-white bg-red-600 hover:bg-red-700">
+            リセット
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="word-memo.js"></script>
+
+    <!-- =========================================================================
+       【問題集アプリ本体】WordMemo モジュールを呼び出して連携する処理
+       ========================================================================= -->
+    <script>
+      /* =========================================
+         アプリ設定（ここを変えるだけで挙動をカスタマイズ可能）
+         ========================================= */
+      const CONFIG = {
+        appTitle: "4択問題集",
+        appDesc: "CSVから読み込んだ問題で学習できます",
+        csvPath: "questions.csv",
+        storageKey: "quiz_wrong_questions_v1",
+        memoStorageKey: "quiz_word_memos_v1",
+        shuffleChoices: true,
+        shuffleQuestions: false
+      };
+
+      /* =========================================
+         内蔵デモ用SVG & サンプル問題データ（5問・うち2問画像付き）
+         ========================================= */
+      const SVG_BOX_MODEL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="320" height="160" viewBox="0 0 320 160">
+        <rect x="10" y="10" width="300" height="140" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,4"/>
+        <text x="22" y="28" font-family="sans-serif" font-size="12" font-weight="bold" fill="#b45309">margin</text>
+        <rect x="40" y="34" width="240" height="96" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="52" y="52" font-family="sans-serif" font-size="12" font-weight="bold" fill="#1d4ed8">border</text>
+        <rect x="70" y="58" width="180" height="52" rx="4" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
+        <text x="160" y="76" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="bold" fill="#047857">？ (内側の余白)</text>
+        <rect x="105" y="84" width="110" height="18" rx="3" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+        <text x="160" y="97" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#374151">Content</text>
+      </svg>
+    `);
+
+      const SVG_HTTP_ICON = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="320" height="150" viewBox="0 0 320 150">
+        <rect x="20" y="20" width="280" height="110" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <circle cx="95" cy="75" r="32" fill="#2563eb"/>
+        <text x="95" y="83" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="bold" fill="#ffffff">404</text>
+        <text x="148" y="68" font-family="sans-serif" font-size="15" font-weight="bold" fill="#1e3a8a">HTTP Status Code</text>
+        <text x="148" y="92" font-family="sans-serif" font-size="13" fill="#4b5563">クライアントエラー</text>
+      </svg>
+    `);
+
+      const DEMO_CSV_TEXT = [
+        "image,question,choice1,choice2,choice3,choice4,correct",
+        `${SVG_BOX_MODEL},図の「？」にあたる、要素の枠線（border）と中身（Content）の間にある内側の余白を指定するCSSプロパティはどれ？,margin,padding,gap,outline,2`,
+        ",JavaScriptで再代入できない定数を宣言するためのキーワードはどれ？,var,let,const,static,3",
+        `${SVG_HTTP_ICON},図のHTTPステータスコード「404」が表す意味として正しいものはどれ？,リクエスト成功（OK）,ページが見つからない（Not Found）,サーバー内部エラー（Internal Server Error）,認証が必要（Unauthorized）,2`,
+        ",ブラウザにデータを永続的に保存でき、ページを閉じても消えないWeb標準の仕組みはどれ？,sessionStorage,localStorage,console.log,setTimeout,2",
+        ",HTMLで番号なしの箇条書きリストを作成するタグはどれ？,<ol>,<ul>,<table>,<div>,2"
+      ].join("\n");
+
+      /* =========================================
+         状態管理
+         ========================================= */
+      let originalQuizData = [];
+      let quizData = [];
+      let wrongQuestions = [];
+      let currentIndex = 0;
+      let score = 0;
+      let isReviewMode = false;
+      let currentCorrectAnswerText = "";
+
+      /* =========================================
+         初期化処理
+         ========================================= */
+      window.onload = function () {
+        document.getElementById("app-title").innerText = CONFIG.appTitle;
+        document.getElementById("app-desc").innerText = CONFIG.appDesc;
+
+        // ★ 外部モジュール（word-memo.js）の初期化関数を呼び出す
+        WordMemo.init({
+          storageKey: CONFIG.memoStorageKey,
+          buttonLabel: "単語メモ",
+          title: "単語メモ",
+          themeColor: "#2563eb",
+          onChange: function (memos) {
+            // メモ件数が変化したらホーム画面のカウントも自動同期
+            const homeMemoEl = document.getElementById("home-memo-count");
+            if (homeMemoEl) {
+              homeMemoEl.innerText = `${memos.length}件`;
+            }
+          }
+        });
+
+        updateHomeStatus();
+        setupFileUpload();
+        loadCSV();
+      };
+
+      /* =========================================
+         CSV読み込み・解析
+         ========================================= */
+      function loadCSV() {
+        fetch(CONFIG.csvPath)
+          .then(function (response) {
+            if (!response.ok) throw new Error("CSV not found");
+            return response.text();
+          })
+          .then(function (csvText) {
+            parseCSVText(csvText, false, CONFIG.csvPath);
+          })
+          .catch(function () {
+            parseCSVText(DEMO_CSV_TEXT, true, "");
+          });
+      }
+
+      function setupFileUpload() {
+        const fileInput = document.getElementById("csv-file-input");
+        fileInput.addEventListener("change", function (e) {
+          const file = e.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = function (event) {
+            parseCSVText(event.target.result, false, file.name);
+            fileInput.value = "";
+          };
+          reader.onerror = function () {
+            showHomeMessage("ファイルの読み込みに失敗しました。", "error");
+          };
+          reader.readAsText(file, "UTF-8");
+        });
+      }
+
+      function parseCSVText(csvText, isDemo, fileName) {
+        hideHomeMessage();
+        Papa.parse(csvText, {
+          header: true,
+          skipEmptyLines: true,
+          complete: function (results) {
+            convertCSVToQuizData(results.data, isDemo, fileName);
+          },
+          error: function () {
+            showHomeMessage("CSVの解析に失敗しました。フォーマットを確認してください。", "error");
+          }
+        });
+      }
+
+      function convertCSVToQuizData(rawData, isDemo, fileName) {
+        const parsed = rawData
+          .filter(function (row) { return row.question && row.correct; })
+          .map(function (row) {
+            return {
+              question: row.question.trim(),
+              image: row.image ? row.image.trim() : "",
+              choices: [
+                { text: row.choice1 || "", isCorrect: String(row.correct).trim() === "1" },
+                { text: row.choice2 || "", isCorrect: String(row.correct).trim() === "2" },
+                { text: row.choice3 || "", isCorrect: String(row.correct).trim() === "3" },
+                { text: row.choice4 || "", isCorrect: String(row.correct).trim() === "4" }
+              ]
+            };
+          });
+
+        if (parsed.length === 0) {
+          showHomeMessage("有効な問題データが見つかりませんでした。CSVのヘッダーを確認してください。", "error");
+          return;
+        }
+
+        originalQuizData = parsed;
+        document.getElementById("start-normal-btn").disabled = false;
+
+        const notice = document.getElementById("source-notice");
+        if (isDemo) {
+          notice.innerText = "デモ用サンプル問題で動作中";
+          notice.classList.remove("hidden");
+        } else if (fileName) {
+          notice.innerText = "読み込み済み: " + fileName;
+          notice.classList.remove("hidden");
+        } else {
+          notice.classList.add("hidden");
+        }
+
+        updateHomeStatus();
+      }
+
+      /* =========================================
+         画面遷移・ホーム画面更新
+         ========================================= */
+      function showScreen(screenId) {
+        document.querySelectorAll(".screen").forEach(function (el) {
+          el.classList.remove("active");
+        });
+        document.getElementById(screenId).classList.add("active");
+      }
+
+      function goHome() {
+        updateHomeStatus();
+        showScreen("home-screen");
+      }
+
+      function showHomeMessage(text, type) {
+        const box = document.getElementById("home-message");
+        box.innerText = text;
+        box.className = "p-3 rounded-lg text-sm mb-4 leading-relaxed " +
+          (type === "error"
+            ? "text-red-700 bg-red-50 border border-red-200"
+            : "text-blue-700 bg-blue-50 border border-blue-200");
+      }
+
+      function hideHomeMessage() {
+        document.getElementById("home-message").className = "hidden";
+      }
+
+      function getSavedWrongQuestions() {
+        try {
+          const saved = localStorage.getItem(CONFIG.storageKey);
+          return saved ? JSON.parse(saved) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function updateHomeStatus() {
+        const savedWrong = getSavedWrongQuestions();
+
+        document.getElementById("total-count").innerText =
+          originalQuizData.length > 0 ? originalQuizData.length + "問" : "-";
+
+        const wrongEl = document.getElementById("wrong-count");
+        wrongEl.innerText = savedWrong.length + "問";
+        wrongEl.classList.toggle("text-orange-600", savedWrong.length > 0);
+        wrongEl.classList.toggle("text-gray-900", savedWrong.length === 0);
+
+        const memoEl = document.getElementById("home-memo-count");
+        if (memoEl && window.WordMemo) {
+          memoEl.innerText = WordMemo.getAll().length + "件";
+        }
+
+        const reviewBtn = document.getElementById("start-review-btn");
+        const clearBtn = document.getElementById("clear-storage-btn");
+
+        if (savedWrong.length > 0) {
+          reviewBtn.innerText = "間違えた" + savedWrong.length + "問を復習する";
+          reviewBtn.classList.remove("hidden");
+          clearBtn.classList.remove("hidden");
+        } else {
+          reviewBtn.classList.add("hidden");
+          clearBtn.classList.add("hidden");
+        }
+      }
+
+      // リセット確認モーダル制御
+      function openResetModal() {
+        const modal = document.getElementById("reset-modal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeResetModal() {
+        const modal = document.getElementById("reset-modal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      function confirmClearWrongQuestions() {
+        try {
+          localStorage.removeItem(CONFIG.storageKey);
+        } catch (e) {
+          // ストレージ制限環境でも継続
+        }
+        closeResetModal();
+        updateHomeStatus();
+      }
+
+      /* =========================================
+         クイズ進行・解答処理
+         ========================================= */
+      function startNormalQuiz() {
+        if (originalQuizData.length === 0) return;
+        isReviewMode = false;
+        quizData = CONFIG.shuffleQuestions ? shuffleArray(originalQuizData) : originalQuizData.slice();
+        startQuizSession();
+      }
+
+      function startReviewQuiz() {
+        const savedWrong = getSavedWrongQuestions();
+        if (savedWrong.length === 0) return;
+        isReviewMode = true;
+        quizData = CONFIG.shuffleQuestions ? shuffleArray(savedWrong) : savedWrong.slice();
+        startQuizSession();
+      }
+
+      function startQuizSession() {
+        currentIndex = 0;
+        score = 0;
+        wrongQuestions = [];
+
+        const badge = document.getElementById("mode-badge");
+        badge.innerText = isReviewMode ? "復習モード" : "通常モード";
+        badge.className = "px-3 py-1 rounded-full font-bold " +
+          (isReviewMode ? "bg-orange-50 text-orange-600" : "bg-blue-50 text-blue-600");
+
+        showScreen("quiz-screen");
+        renderQuestion();
+      }
+
+      function renderQuestion() {
+        const currentQuiz = quizData[currentIndex];
+        currentCorrectAnswerText = "";
+
+        document.getElementById("progress-text").innerText = (currentIndex + 1) + " / " + quizData.length;
+        document.getElementById("question").innerText = currentQuiz.question;
+
+        // 画像表示制御
+        const imageArea = document.getElementById("image-area");
+        const quizImage = document.getElementById("quiz-image");
+        if (currentQuiz.image !== "") {
+          quizImage.src = currentQuiz.image;
+          imageArea.classList.remove("hidden");
+        } else {
+          imageArea.classList.add("hidden");
+          quizImage.src = "";
+        }
+
+        // 選択肢をシャッフルして描画
+        const choices = CONFIG.shuffleChoices ? shuffleArray(currentQuiz.choices) : currentQuiz.choices;
+        const choicesContainer = document.getElementById("choices");
+        choicesContainer.innerHTML = "";
+
+        choices.forEach(function (choice) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.innerText = choice.text;
+          btn.className = "choice-btn w-full py-3.5 px-4 bg-white border border-gray-200 rounded-lg text-sm sm:text-base text-gray-800 text-left hover:bg-gray-50 hover:border-gray-300 transition-colors";
+          btn.onclick = function () { checkAnswer(btn, choice.isCorrect, currentQuiz); };
+          choicesContainer.appendChild(btn);
+        });
+
+        document.getElementById("result-feedback").innerText = "";
+        document.getElementById("next-btn").classList.add("hidden");
+        document.getElementById("quick-memo-area").classList.add("hidden");
+      }
+
+      function checkAnswer(clickedBtn, isCorrect, currentQuiz) {
+        const buttons = document.querySelectorAll(".choice-btn");
+        buttons.forEach(function (btn) { btn.disabled = true; });
+
+        const feedback = document.getElementById("result-feedback");
+        const correctAnswer = currentQuiz.choices.find(function (c) { return c.isCorrect; });
+        currentCorrectAnswerText = correctAnswer ? correctAnswer.text : "";
+
+        if (isCorrect) {
+          clickedBtn.classList.add("correct");
+          feedback.innerText = "⭕ 正解！";
+          feedback.style.color = "#059669";
+          score++;
+        } else {
+          clickedBtn.classList.add("wrong");
+          feedback.innerText = "❌ 不正解（正解: " + currentCorrectAnswerText + "）";
+          feedback.style.color = "#dc2626";
+          wrongQuestions.push(currentQuiz);
+
+          buttons.forEach(function (btn) {
+            if (btn.innerText === currentCorrectAnswerText) {
+              btn.classList.add("correct");
+            }
+          });
+        }
+
+        // ★ 外部モジュール WordMemo.add() を呼び出すためのボタンを表示
+        const quickMemoArea = document.getElementById("quick-memo-area");
+        const quickMemoBtn = document.getElementById("quick-memo-btn");
+        quickMemoBtn.disabled = false;
+        quickMemoBtn.innerText = "＋ 正解「" + currentCorrectAnswerText + "」を単語メモに追加";
+        quickMemoArea.classList.remove("hidden");
+
+        const nextBtn = document.getElementById("next-btn");
+        nextBtn.innerText = currentIndex + 1 < quizData.length ? "次の問題へ" : "結果を見る";
+        nextBtn.classList.remove("hidden");
+      }
+
+      // ★ 問題集側から外部モジュール関数 WordMemo.add() を呼び出す処理
+      function addCurrentAnswerToMemo() {
+        const currentQuiz = quizData[currentIndex];
+        if (!currentQuiz || !currentCorrectAnswerText) return;
+
+        const added = WordMemo.add(currentCorrectAnswerText, currentQuiz.question);
+        if (added) {
+          const btn = document.getElementById("quick-memo-btn");
+          btn.disabled = true;
+          btn.innerText = "✓ 単語メモに追加しました";
+        }
+      }
+
+      function nextQuestion() {
+        currentIndex++;
+        if (currentIndex < quizData.length) {
+          renderQuestion();
+        } else {
+          finishQuiz();
+        }
+      }
+
+      function finishQuiz() {
+        try {
+          if (wrongQuestions.length > 0) {
+            localStorage.setItem(CONFIG.storageKey, JSON.stringify(wrongQuestions));
+          } else if (isReviewMode) {
+            localStorage.removeItem(CONFIG.storageKey);
+          }
+        } catch (e) {
+          // ストレージ制限環境でも継続
+        }
+
+        const savedWrong = getSavedWrongQuestions();
+
+        document.getElementById("final-score").innerText = score + " / " + quizData.length + " 問正解";
+        document.getElementById("final-sub").innerText =
+          wrongQuestions.length > 0
+            ? "間違えた " + wrongQuestions.length + " 問を復習リストに保存しました"
+            : "全問正解です！";
+
+        const reviewBtn = document.getElementById("result-review-btn");
+        if (savedWrong.length > 0) {
+          reviewBtn.innerText = "間違えた" + savedWrong.length + "問を復習する";
+          reviewBtn.classList.remove("hidden");
+        } else {
+          reviewBtn.classList.add("hidden");
+        }
+
+        showScreen("result-screen");
+      }
+
+      function shuffleArray(array) {
+        const shuffled = array.slice();
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = shuffled[i];
+          shuffled[i] = shuffled[j];
+          shuffled[j] = temp;
+        }
+        return shuffled;
+      }
+    </script>
+</body>
+
+</html>

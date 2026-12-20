@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="ja" class="h-full bg-slate-50">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI逆授業 | 教えて覚える対話型学習システム</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Inter Font -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap"
+        rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbars and transitions */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .prose p {
+            margin-bottom: 0.5rem;
+        }
+
+        .prose ul {
+            list-style-type: disc;
+            padding-left: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .prose ol {
+            list-style-type: decimal;
+            padding-left: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .prose code {
+            background-color: #f1f5f9;
+            padding: 0.1rem 0.3rem;
+            border-radius: 0.2rem;
+            font-size: 0.875em;
+        }
+
+        @keyframes pulse-slow {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        .animate-pulse-slow {
+            animation: pulse-slow 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+
+<body class="h-full font-sans text-slate-800 flex flex-col antialiased">
+
+    <!-- App Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="showView('setup')">
+                <div>
+                    <button type="button"
+                        style="border: 2px solid #000000; border-radius: 8px; background-color: #ffffff; color: #000000; padding: 6px 10px; font-weight: bold; cursor: pointer;"><a
+                            href="index.html">←🏠ホーム画面へ</a></button>
+                </div>
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                    <i class="fa-solid me-0.5 fa-chalkboard-user text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-slate-800 flex items-center gap-2">
+                        AI逆授業 <span
+                            class="text-xs font-normal px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-full border border-indigo-100">Reverse
+                            Tutoring</span>
+                    </h1>
+                    <p class="text-xs text-slate-500">人に教えることで本質的な理解を深める</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2">
+                <!-- API Key Modal Trigger -->
+                <button id="apiKeyBtn" onclick="toggleApiKeyModal()"
+                    class="flex items-center space-x-1 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2 rounded-lg transition">
+                    <i class="fa-solid fa-key text-slate-500"></i>
+                    <span id="apiKeyStatusText">APIキー設定</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
+
+        <!-- VIEW 1: SETUP SCREEN -->
+        <section id="setupView" class="w-full max-w-3xl mx-auto space-y-6">
+
+            <!-- Hero Banner -->
+            <div
+                class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-blue-800 rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+                <div class="absolute -right-6 -bottom-10 opacity-10 text-9xl">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="relative z-10 max-w-xl">
+                    <span
+                        class="inline-block bg-indigo-500/30 text-indigo-200 text-xs font-semibold px-3 py-1 rounded-full border border-indigo-400/30 mb-3">
+                        「ファインマン・テクニック」に基づいた学習の効率化
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold leading-tight mb-3">
+                        あなたが「先生」になって<br class="hidden sm:inline">AIに教えてみよう！
+                    </h2>
+                    <p class="text-sm text-indigo-100 leading-relaxed">
+                        「理解している」と思っていても、言葉にして他人に説明しようとすると疑問や抜け漏れに気づきます。AI生徒からの素朴な疑問に答えて知識を整理しましょう。
+                    </p>
+                </div>
+            </div>
+
+            <!-- Setup Form Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+
+                <!-- Topic Selection -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2 flex items-center justify-between">
+                        <span><i class="fa-solid fa-book-open text-indigo-500 mr-2"></i>教えたいテーマ / 概念</span>
+                        <span class="text-xs text-slate-400 font-normal">直接入力または下の候補から選択</span>
+                    </label>
+                    <input type="text" id="topicInput" placeholder="例: バブルソート、キャッシュメモリ、ウォーターフォールモデル、ITガバナンス"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-slate-800 placeholder-slate-400">
+
+                    <!-- Quick Preset Badges -->
+                    <div class="flex flex-wrap gap-2 mt-3">
+                        <span class="text-xs text-slate-400 self-center mr-1">おすすめ:</span>
+                        <button onclick="setTopic('バブルソート')"
+                            class="preset-btn text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200 transition">
+                            バブルソート</button>
+                        <button onclick="setTopic('キャッシュメモリ')"
+                            class="preset-btn text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200 transition">
+                            キャッシュメモリ</button>
+                        <button onclick="setTopic('ウォーターフォールモデル')"
+                            class="preset-btn text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200 transition">
+                            ウォーターフォールモデル</button>
+                        <button onclick="setTopic('ITガバナンス')"
+                            class="preset-btn text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200 transition">
+                            ITガバナンス</button>
+                    </div>
+                </div>
+
+                <!-- AI Student Persona Selection -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-3">
+                        <i class="fa-solid fa-user-graduate text-indigo-500 mr-2"></i>生徒（AI）のタイプを選択
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="personaContainer">
+
+                        <!-- Persona 1 -->
+                        <div onclick="selectPersona('elementary')" id="persona-elementary"
+                            class="persona-card cursor-pointer border-2 border-indigo-600 bg-indigo-50/50 rounded-xl p-4 transition relative flex items-start space-x-3">
+                            <div class="text-3xl p-2 bg-amber-100 rounded-xl">👦</div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="font-bold text-slate-800 text-sm">ゆうき君（小学5年生）</h4>
+                                    <span
+                                        class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium">初心者向け</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">「なんで？」「どうして？」と身近な例えや分かりやすい言葉を求める無邪気な生徒。</p>
+                            </div>
+                        </div>
+
+                        <!-- Persona 2 -->
+                        <div onclick="selectPersona('highschool')" id="persona-highschool"
+                            class="persona-card cursor-pointer border border-slate-200 hover:border-slate-300 rounded-xl p-4 transition flex items-start space-x-3">
+                            <div class="text-3xl p-2 bg-blue-100 rounded-xl">👩‍🎓</div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="font-bold text-slate-800 text-sm">アオイさん（高校生）</h4>
+                                    <span
+                                        class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-medium">論理派</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">基本情報技術者試験について勉強中の真面目な生徒。</p>
+                            </div>
+                        </div>
+
+                        <!-- Persona 3 -->
+                        <div onclick="selectPersona('business')" id="persona-business"
+                            class="persona-card cursor-pointer border border-slate-200 hover:border-slate-300 rounded-xl p-4 transition flex items-start space-x-3">
+                            <div class="text-3xl p-2 bg-emerald-100 rounded-xl">👨‍💼</div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="font-bold text-slate-800 text-sm">ケンジさん（社会人・後輩）</h4>
+                                    <span
+                                        class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">実践重視</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">「実務でどう使うんですか？」「具体例やメリットは？」と実践性を質問してくる後輩。</p>
+                            </div>
+                        </div>
+
+                        <!-- Persona 4 -->
+                        <div onclick="selectPersona('robot')" id="persona-robot"
+                            class="persona-card cursor-pointer border border-slate-200 hover:border-slate-300 rounded-xl p-4 transition flex items-start space-x-3">
+                            <div class="text-3xl p-2 bg-purple-100 rounded-xl">🤖</div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between">
+                                    <h4 class="font-bold text-slate-800 text-sm">ロボ太（学習AI）</h4>
+                                    <span
+                                        class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-medium">定義に厳しい</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1">言葉の定義や条件の漏れを見逃さず、正確で曖昧さのない説明を求めてくる学習ロボット。</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button onclick="startLesson()"
+                    class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-lg shadow-indigo-500/25 transition transform active:scale-[0.99] flex items-center justify-center space-x-2 text-base">
+                    <span>授業を開始する</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- VIEW 2: LESSON CHAT INTERFACE -->
+        <section id="chatView"
+            class="hidden flex-1 flex flex-col h-[calc(100vh-6rem)] max-h-[850px] bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden">
+
+            <!-- Chat Top Bar -->
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <button onclick="confirmExitLesson()"
+                        class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200 transition"
+                        title="戻る">
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <div id="studentAvatarHeader" class="text-2xl p-1.5 bg-amber-100 rounded-lg">👦</div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h3 id="currentTopicDisplay"
+                                class="font-bold text-slate-800 text-sm sm:text-base line-clamp-1">テーマ名</h3>
+                        </div>
+                        <p class="text-xs text-slate-500 flex items-center gap-1">
+                            生徒: <span id="studentNameDisplay" class="font-medium text-slate-700">ゆうき君</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex items-center space-x-2">
+                    <button onclick="requestHint()"
+                        class="hidden sm:flex items-center space-x-1 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs px-3 py-2 rounded-lg border border-amber-200 transition">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <span>ヒントを貰う</span>
+                    </button>
+                    <button onclick="evaluateLesson()"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg shadow-sm transition flex items-center space-x-1.5">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                        <span>授業を評価する</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Messages Scroll Container -->
+            <div id="chatMessages" class="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 bg-slate-50/50">
+                <!-- Messages dynamically inserted here -->
+            </div>
+
+            <!-- Typing Indicator -->
+            <div id="typingIndicator" class="hidden px-6 py-2 text-xs text-slate-400 flex items-center space-x-2">
+                <div class="flex space-x-1">
+                    <div class="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style="animation-delay: 0s"></div>
+                    <div class="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                    <div class="w-2 h-2 bg-indigo-400 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                </div>
+                <span id="typingText">AI生徒が回答を考えています...</span>
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-3 sm:p-4 bg-white border-t border-slate-200">
+                <div class="flex items-end space-x-2">
+                    <div
+                        class="flex-1 bg-slate-100 rounded-xl p-2 border border-slate-200 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500 transition">
+                        <textarea id="userInput" rows="2" placeholder="生徒に説明をしてみましょう...（Enterで送信, Shift+Enterで改行）"
+                            class="w-full bg-transparent border-0 outline-none resize-none text-slate-800 text-sm placeholder-slate-400"></textarea>
+                    </div>
+                    <button onclick="sendMessage()" id="sendBtn"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold p-3 rounded-xl shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center w-12 h-12">
+                        <i class="fa-solid fa-paper-plane text-base"></i>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between mt-2 text-[11px] text-slate-400 px-1">
+                    <span>💡 難しい専門用語を使わず、身近な例えや理由を添えて教えてみましょう</span>
+                    <button onclick="requestHint()" class="sm:hidden text-amber-600 hover:underline">💡 ヒント</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 3: EVALUATION REPORT MODAL -->
+        <div id="evalModal"
+            class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+            <div
+                class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 sm:p-8 relative space-y-6 my-auto">
+
+                <!-- Close Button -->
+                <button onclick="closeEvalModal()"
+                    class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+
+                <!-- Modal Header -->
+                <div class="text-center space-y-1 border-b border-slate-100 pb-4">
+                    <span
+                        class="inline-block px-3 py-1 bg-indigo-50 text-indigo-600 font-semibold text-xs rounded-full">授業分析レポート</span>
+                    <h2 class="text-2xl font-bold text-slate-800">授業の振り返りフィードバック</h2>
+                    <p class="text-xs text-slate-500">AIアドバイザーによるあなたの説明の総合評価</p>
+                </div>
+
+                <!-- Loading Spinner for Eval -->
+                <div id="evalLoading" class="py-12 flex flex-col items-center justify-center space-y-4">
+                    <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin">
+                    </div>
+                    <p class="text-sm font-medium text-slate-600 animate-pulse-slow">授業ログを分析しレポートを生成しています...</p>
+                </div>
+
+                <!-- Eval Content Area -->
+                <div id="evalContent" class="hidden space-y-6">
+
+                    <!-- Overall Score Box -->
+                    <div
+                        class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between shadow-md">
+                        <div class="text-center sm:text-left mb-4 sm:mb-0">
+                            <span class="text-xs text-indigo-300 font-medium uppercase tracking-wider">総合教え上手スコア</span>
+                            <div class="flex items-baseline justify-center sm:justify-start space-x-1 mt-1">
+                                <span id="evalScore" class="text-5xl font-extrabold text-amber-400">85</span>
+                                <span class="text-lg text-slate-400">/ 100</span>
+                            </div>
+                            <p id="evalSummary" class="text-xs text-indigo-100 mt-2 max-w-sm">
+                                非常にわかりやすく身近な例えを交えて説明できています！
+                            </p>
+                        </div>
+                        <div id="evalScoreBadge"
+                            class="w-20 h-20 rounded-full bg-white/10 border-2 border-amber-400/50 flex items-center justify-center text-3xl">
+                            🌟
+                        </div>
+                    </div>
+
+                    <!-- Breakdown Radar / Bars -->
+                    <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">評価項目ブレイクダウン</h4>
+
+                        <div class="space-y-2">
+                            <div>
+                                <div class="flex justify-between text-xs font-medium mb-1">
+                                    <span class="text-slate-700">明瞭さ・わかりやすさ (Clarity)</span>
+                                    <span id="scoreClarityText" class="text-indigo-600 font-bold">90%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="scoreClarityBar"
+                                        class="bg-indigo-600 h-2 rounded-full transition-all duration-500"
+                                        style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-medium mb-1">
+                                    <span class="text-slate-700">内容の正確性 (Accuracy)</span>
+                                    <span id="scoreAccuracyText" class="text-indigo-600 font-bold">85%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="scoreAccuracyBar"
+                                        class="bg-indigo-600 h-2 rounded-full transition-all duration-500"
+                                        style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-medium mb-1">
+                                    <span class="text-slate-700">質問への対話・応答力 (Interactivity)</span>
+                                    <span id="scoreInteractivityText" class="text-indigo-600 font-bold">80%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="scoreInteractivityBar"
+                                        class="bg-indigo-600 h-2 rounded-full transition-all duration-500"
+                                        style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs font-medium mb-1">
+                                    <span class="text-slate-700">論理構成・流れ (Structure)</span>
+                                    <span id="scoreStructureText" class="text-indigo-600 font-bold">80%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 rounded-full h-2">
+                                    <div id="scoreStructureBar"
+                                        class="bg-indigo-600 h-2 rounded-full transition-all duration-500"
+                                        style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Strengths and Improvements Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                            <h4 class="font-bold text-emerald-800 text-sm flex items-center mb-2">
+                                <i class="fa-solid fa-circle-check text-emerald-600 mr-2"></i>良かった点
+                            </h4>
+                            <ul id="evalStrengths" class="text-xs text-emerald-900 space-y-1.5 list-disc pl-4">
+                                <!-- Dynamic -->
+                            </ul>
+                        </div>
+
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                            <h4 class="font-bold text-amber-800 text-sm flex items-center mb-2">
+                                <i class="fa-solid fa-lightbulb text-amber-600 mr-2"></i>さらに良くするための改善点
+                            </h4>
+                            <ul id="evalImprovements" class="text-xs text-amber-900 space-y-1.5 list-disc pl-4">
+                                <!-- Dynamic -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Concept Check Summary -->
+                    <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
+                        <h4 class="font-bold text-blue-900 text-sm flex items-center">
+                            <i class="fa-solid fa-list-check text-blue-600 mr-2"></i>カバーできた概念・補足アドバイス
+                        </h4>
+                        <div id="evalConcepts" class="text-xs text-blue-950 space-y-1">
+                            <!-- Dynamic -->
+                        </div>
+                    </div>
+
+                    <!-- Footer Actions -->
+                    <div
+                        class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                        <button onclick="exportTranscript()"
+                            class="w-full sm:w-auto text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-lg transition flex items-center justify-center space-x-1.5">
+                            <i class="fa-solid fa-download"></i>
+                            <span>対話ログをダウンロード</span>
+                        </button>
+                        <button onclick="closeEvalModal(); startNewTopic();"
+                            class="w-full sm:w-auto text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-lg transition shadow-md flex items-center justify-center space-x-1.5">
+                            <i class="fa-solid fa-rotate-right"></i>
+                            <span>新しいテーマで挑戦</span>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- API KEY SETTINGS MODAL -->
+        <div id="apiKeyModal"
+            class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-key text-indigo-500"></i>Gemini API Key 設定
+                    </h3>
+                    <button onclick="toggleApiKeyModal()"
+                        class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+                </div>
+
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    本アプリは Google Gemini API を直接利用します。取得した API キーはブラウザ内（localStorage）にのみ暗号化せずに保存され、外部サーバーへ送信されることはありません。
+                </p>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">API Key</label>
+                    <input type="password" id="apiKeyInput" placeholder="AIzaSy..."
+                        class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="flex items-center justify-end space-x-2 pt-2">
+                    <button onclick="toggleApiKeyModal()"
+                        class="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg font-medium">キャンセル</button>
+                    <button onclick="saveApiKey()"
+                        class="px-4 py-2 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow-sm">保存する</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script src="word-memo.js"></script>
+    <!-- Application Logic -->
+    <script>
+        // State Management
+        let appState = {
+            apiKey: localStorage.getItem('gemini_api_key') || '',
+            selectedTopic: '',
+            selectedPersonaKey: 'elementary',
+            chatHistory: [], // Raw history formatted for API
+            uiMessages: [],  // Messages formatted for UI display
+            isGenerating: false
+        };
+
+        const CONFIG = {
+            memoStorageKey: "quiz_word_memos_v1"
+        };
+        window.onload = function () {
+
+            // ★ 外部モジュール（word-memo.js）の初期化関数を呼び出す
+            WordMemo.init({
+                storageKey: CONFIG.memoStorageKey,
+                buttonLabel: "単語メモ",
+                title: "単語メモ",
+                themeColor: "#2563eb",
+                onChange: function (memos) {
+                    // メモ件数が変化したらホーム画面のカウントも自動同期
+                    const homeMemoEl = document.getElementById("home-memo-count");
+                    if (homeMemoEl) {
+                        homeMemoEl.innerText = `${memos.length}件`;
+                    }
+                }
+            });
+
+            updateHomeStatus();
+        };
+        function updateHomeStatus() {
+            const memoEl = document.getElementById("home-memo-count");
+            if (memoEl && window.WordMemo) {
+                memoEl.innerText = WordMemo.getAll().length + "件";
+            }
+        };
+
+        // Personas Configuration
+        const PERSONAS = {
+            elementary: {
+                name: 'ゆうき君',
+                title: '小学5年生',
+                avatar: '👦',
+                systemPrompt: `あなたは小学生5年生の「ゆうき君」です。現在、ユーザー（先生）から指定されたテーマについて教えてもらっています。
+話し方は元気で無邪気な小学生の言葉遣い（「〜なの？」「〜ってこと？」「なるほど！」など）を徹底してください。
+【学習姿勢】
+- あなたは生徒です。絶対に先生のように自分から知識を解説したりまとめたりしないでください。
+- ユーザーの説明を聞いて、素朴な疑問（「なんで？」「身近な例でいうと何？」「それがあると何が嬉しいの？」）を１つずつ投げかけてください。
+- 難しすぎる専門用語が出てきたら「それどういう意味？」と素直に聞き返してください。
+- 返答は長すぎず、2〜3文程度で会話のキャッチボールを心がけてください。`
+            },
+            highschool: {
+                name: 'アオイさん',
+                title: '高校2年生',
+                avatar: '👩‍🎓',
+                systemPrompt: `あなたは真面目な高校2年生の「アオイさん」です。ユーザー（先生）からテーマについて教えてもらっています。
+話し方は丁寧ですが、少し疑問点を鋭く掘り下げる口調（「〜ということでしょうか？」「～との違いは具体的にどの部分なのでしょうか？」）を使ってください。
+【学習姿勢】
+- あなたは生徒です。先生役のように解説を横取りしないでください。
+- 基本情報技術者試験で誤答されることが多い用語を比較して質問してください。
+- 一度にたくさん質問せず、1回の発言につき1つの本質的な疑問を投げかけてください。
+- 基本情報技術者試験の範囲内の用語を用いて、テーマと類似する用語の差異を確認してください。
+- テーマに関連する用語を5~7つほど質問したら対話をまとめて質問を終了してください。`
+            },
+            business: {
+                name: 'ケンジさん',
+                title: '社会人・後輩',
+                avatar: '👨‍💼',
+                systemPrompt: `あなたはビジネス現場で学ぶ意欲の高い若手社会人の「ケンジさん」です。ユーザー（先輩・講師）からテーマについて教えてもらっています。
+話し方は敬語で、意欲的かつ実用主義的なトーン（「なるほど！」「実際のビジネス現場ではどう活用できますか？」「具体例を教えてください」など）です。
+【学習姿勢】
+- あなたは学ぶ立場です。自分から講義を始めないでください。
+- 1.「理論はわかったが、実践でどう役立つか」「具体的な活用事例やメリット・デメリット」について質問してください。
+- 2.基本情報技術者試験で混同されることが多い用語を比較して質問してください。
+- 質問は１回位の発言につき１つまでとし、上記の1と2の項目について交互に質問してください。
+- ユーザーの間違いには簡潔に丁寧な口調で指摘（「私の調べによると～」「私も間違えた記憶があるのですが～」など）してください。
+- 上記の2の項目が３回以上繰り返されたことを目安に対話をまとめて質問を終了してください。`
+            },
+            robot: {
+                name: 'ロボ太',
+                title: '学習AIロボット',
+                avatar: '🤖',
+                systemPrompt: `あなたは言葉の正確性を追求する学習ロボット「ロボ太」です。ユーザー（先生）からテーマを教わっています。
+話し方は語尾が「〜ロボ」「〜です」といったロボット調です。
+【学習姿勢】
+- あなたは生徒ロボットです。
+- 言葉の定義や前提条件の抜け漏れに敏感です。「その条件はいつでも成り立ちますか？」「定義をもう少し厳密に教えてほしいロボ」のように確認の質問をします。`
+            }
+        };
+
+        // Initialize App on DOM Load
+        window.addEventListener('DOMContentLoaded', () => {
+            updateApiKeyUI();
+            selectPersona('elementary');
+        });
+
+        // UI View Switcher
+        function showView(viewName) {
+            document.getElementById('setupView').classList.toggle('hidden', viewName !== 'setup');
+            document.getElementById('chatView').classList.toggle('hidden', viewName !== 'chat');
+        }
+
+        // API Key Handlers
+        function toggleApiKeyModal() {
+            const modal = document.getElementById('apiKeyModal');
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden')) {
+                document.getElementById('apiKeyInput').value = appState.apiKey;
+            }
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById('apiKeyInput').value.trim();
+            appState.apiKey = val;
+            localStorage.setItem('gemini_api_key', val);
+            updateApiKeyUI();
+            toggleApiKeyModal();
+        }
+
+        function updateApiKeyUI() {
+            const statusText = document.getElementById('apiKeyStatusText');
+            if (appState.apiKey) {
+                statusText.innerHTML = '<span class="text-emerald-600"><i class="fa-solid fa-circle-check"></i> APIキー設定済</span>';
+            } else {
+                statusText.innerHTML = '<span class="text-amber-600"><i class="fa-solid fa-triangle-exclamation"></i> APIキー未設定</span>';
+            }
+        }
+
+        // Preset Topic Selector
+        function setTopic(text) {
+            document.getElementById('topicInput').value = text;
+        }
+
+        // Persona Selection Handler
+        function selectPersona(personaKey) {
+            appState.selectedPersonaKey = personaKey;
+
+            // UI Toggle
+            const container = document.getElementById('personaContainer');
+            const cards = container.querySelectorAll('.persona-card');
+
+            cards.forEach(card => {
+                card.classList.remove('border-2', 'border-indigo-600', 'bg-indigo-50/50');
+                card.classList.add('border', 'border-slate-200');
+            });
+
+            const selectedCard = document.getElementById(`persona-${personaKey}`);
+            if (selectedCard) {
+                selectedCard.classList.remove('border', 'border-slate-200');
+                selectedCard.classList.add('border-2', 'border-indigo-600', 'bg-indigo-50/50');
+            }
+        }
+
+        // START LESSON
+        async function startLesson() {
+            const topicInput = document.getElementById('topicInput').value.trim();
+            if (!topicInput) {
+                alert('教えたいテーマを入力するか、おすすめから選択してください。');
+                return;
+            }
+
+            appState.selectedTopic = topicInput;
+            appState.chatHistory = [];
+            appState.uiMessages = [];
+
+            const persona = PERSONAS[appState.selectedPersonaKey];
+
+            // Update Chat Header
+            document.getElementById('currentTopicDisplay').innerText = appState.selectedTopic;
+            document.getElementById('studentNameDisplay').innerText = `${persona.name}（${persona.title}）`;
+            document.getElementById('studentAvatarHeader').innerText = persona.avatar;
+
+            // Clear Chat Messages UI
+            document.getElementById('chatMessages').innerHTML = '';
+
+            // Switch View
+            showView('chat');
+
+            // Trigger Initial Message from AI Student
+            await triggerInitialStudentGreeting();
+        }
+
+        // AI API CALL SERVICE
+        async function callGeminiAPI(contents, systemInstructionText = null, isJsonSchema = false) {
+            const apiKey = appState.apiKey || '';
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: contents
+            };
+
+            if (systemInstructionText) {
+                payload.systemInstruction = {
+                    parts: [{ text: systemInstructionText }]
+                };
+            }
+
+            if (isJsonSchema) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json"
+                };
+            }
+
+            // Fetch with exponential backoff retry
+            let retries = 3;
+            let delay = 1000;
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error?.message || `HTTP status ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("応答データが空でした。");
+                    return text;
+
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Generate AI Initial Student Greeting
+        async function triggerInitialStudentGreeting() {
+            const persona = PERSONAS[appState.selectedPersonaKey];
+
+            setTyping(true, `${persona.name}が準備しています...`);
+
+            const prompt = `あなたは生徒の${persona.name}です。これから先生（ユーザー）から「${appState.selectedTopic}」についての授業を受けます。
+先生に元気に挨拶し、「${appState.selectedTopic}」について教えてほしい旨を伝え、最初に「そもそも〜ってなんですか？」といった第一歩の質問を投げかけてください。`;
+
+            try {
+                const initialText = await callGeminiAPI(
+                    [{ role: 'user', parts: [{ text: prompt }] }],
+                    persona.systemPrompt
+                );
+
+                // Add to internal API state history
+                appState.chatHistory.push({
+                    role: 'model',
+                    parts: [{ text: initialText }]
+                });
+
+                // Append Message to UI
+                appendMessage('ai', initialText);
+
+            } catch (err) {
+                console.error(err);
+                appendMessage('ai', `（エラーが発生しました: ${err.message}。APIキーを確認してください。）`);
+            } finally {
+                setTyping(false);
+            }
+        }
+
+        // Send Message Logic
+        async function sendMessage() {
+            if (appState.isGenerating) return;
+
+            const inputEl = document.getElementById('userInput');
+            const userText = inputEl.value.trim();
+            if (!userText) return;
+
+            // Clear Input
+            inputEl.value = '';
+
+            // Add User Message to UI & History
+            appendMessage('user', userText);
+            appState.chatHistory.push({
+                role: 'user',
+                parts: [{ text: userText }]
+            });
+
+            const persona = PERSONAS[appState.selectedPersonaKey];
+            setTyping(true, `${persona.name}が考え中...`);
+
+            try {
+                // Call Gemini API with complete chat history & System Prompt
+                const aiResponseText = await callGeminiAPI(
+                    appState.chatHistory,
+                    persona.systemPrompt
+                );
+
+                // Update History & UI
+                appState.chatHistory.push({
+                    role: 'model',
+                    parts: [{ text: aiResponseText }]
+                });
+
+                appendMessage('ai', aiResponseText);
+
+            } catch (err) {
+                console.error(err);
+                appendMessage('ai', `（申し訳ありません、返答の取得に失敗しました: ${err.message}）`);
+            } finally {
+                setTyping(false);
+            }
+        }
+
+        // Request Hint from AI
+        async function requestHint() {
+            if (appState.isGenerating) return;
+
+            const persona = PERSONAS[appState.selectedPersonaKey];
+            setTyping(true, "ヒントを生成中...");
+
+            const hintPrompt = `（システム割り込み）先生（ユーザー）が次に何を説明すればいいか迷っています。生徒として、「〜についてもっと知りたいです！」や「次は〜について教えてくれますか？」と次に説明すべきポイントを促す質問をしてください。`;
+
+            try {
+                const hintHistory = [
+                    ...appState.chatHistory,
+                    { role: 'user', parts: [{ text: hintPrompt }] }
+                ];
+
+                const hintResponse = await callGeminiAPI(hintHistory, persona.systemPrompt);
+
+                appState.chatHistory.push({
+                    role: 'model',
+                    parts: [{ text: hintResponse }]
+                });
+
+                appendMessage('ai', hintResponse);
+
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setTyping(false);
+            }
+        }
+
+        // Append Bubble Message to UI
+        function appendMessage(sender, text) {
+            const chatContainer = document.getElementById('chatMessages');
+            const persona = PERSONAS[appState.selectedPersonaKey];
+
+            const messageWrapper = document.createElement('div');
+            messageWrapper.className = `flex items-start space-x-3 ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const parsedHtml = marked.parse(text);
+
+            if (sender === 'user') {
+                messageWrapper.innerHTML = `
+                    <div class="max-w-[85%] sm:max-w-[75%] bg-indigo-600 text-white p-3.5 rounded-2xl rounded-tr-none shadow-sm prose prose-invert text-sm">
+                        ${parsedHtml}
+                    </div>
+                    <div class="w-8 h-8 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-700 text-xs font-bold shrink-0">
+                        先生
+                    </div>
+                `;
+            } else {
+                messageWrapper.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-base shrink-0">
+                        ${persona.avatar}
+                    </div>
+                    <div class="max-w-[85%] sm:max-w-[75%] bg-white border border-slate-200 text-slate-800 p-3.5 rounded-2xl rounded-tl-none shadow-sm prose text-sm">
+                        <div class="text-[10px] font-bold text-slate-400 mb-1">${persona.name}</div>
+                        ${parsedHtml}
+                    </div>
+                `;
+            }
+
+            chatContainer.appendChild(messageWrapper);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Typing Indicator State Handler
+        function setTyping(isTyping, text = '') {
+            appState.isGenerating = isTyping;
+            const indicator = document.getElementById('typingIndicator');
+            const sendBtn = document.getElementById('sendBtn');
+            const typingText = document.getElementById('typingText');
+
+            if (isTyping) {
+                typingText.innerText = text;
+                indicator.classList.remove('hidden');
+                sendBtn.disabled = true;
+            } else {
+                indicator.classList.add('hidden');
+                sendBtn.disabled = false;
+            }
+        }
+
+        // Enter key to send
+        document.getElementById('userInput')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Exit / Reset Lesson
+        function confirmExitLesson() {
+            if (confirm('授業を終了して設定画面に戻りますか？現在の対話内容はリセットされます。')) {
+                showView('setup');
+            }
+        }
+
+        function startNewTopic() {
+            showView('setup');
+        }
+
+        // EVALUATE LESSON REPORT GENERATOR
+        async function evaluateLesson() {
+            if (appState.chatHistory.length < 4) {
+                alert('評価を行うには、もう少し生徒と対話を行ってください。');
+                return;
+            }
+
+            const modal = document.getElementById('evalModal');
+            const loading = document.getElementById('evalLoading');
+            const content = document.getElementById('evalContent');
+
+            modal.classList.remove('hidden');
+            loading.classList.remove('hidden');
+            content.classList.add('hidden');
+
+            const persona = PERSONAS[appState.selectedPersonaKey];
+
+            // Build Evaluation Prompt
+            const evalPrompt = `以下は、ユーザー（先生）が生徒（${persona.name}）に対してテーマ「${appState.selectedTopic}」を教えた授業の対話ログです。
+先生の説明の「わかりやすさ」「正確さ」「対話力・応答」「構成」をプロの教育アナリストとして分析評価してください。
+
+必ず以下のJSON形式のみで出力してください（他の解説テキストは不要です）：
+{
+  "totalScore": 88,
+  "scores": {
+    "clarity": 90,
+    "accuracy": 85,
+    "interactivity": 85,
+    "structure": 80
+  },
+  "summary": "先生の説明に対する総評（100文字程度の励ましのコメント）",
+  "strengths": [
+    "良かった点1（例: 具体的な例えを用いていて分かりやすかった）",
+    "良かった点2"
+  ],
+  "improvements": [
+    "改善点1（例: 〇〇の専門用語の説明が少し曖昧だった）",
+    "改善点2"
+  ],
+  "conceptsCovered": [
+    "うまく説明できた概念やポイント1",
+    "うまく説明できた概念やポイント2"
+  ]
+}
+
+【対話ログ】
+${JSON.stringify(appState.chatHistory)}`;
+
+            try {
+                const evalJsonString = await callGeminiAPI(
+                    [{ role: 'user', parts: [{ text: evalPrompt }] }],
+                    "あなたは厳格かつ温かい教育フィードバックを行う専門アナリストです。必ず指定のJSONスキーマで返答してください。",
+                    true
+                );
+
+                const report = JSON.parse(evalJsonString);
+                renderEvalReport(report);
+
+            } catch (err) {
+                console.error(err);
+                alert('レポートの生成に失敗しました: ' + err.message);
+                modal.classList.add('hidden');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        // Render Eval Modal Content
+        function renderEvalReport(report) {
+            document.getElementById('evalContent').classList.remove('hidden');
+
+            // Overall score
+            document.getElementById('evalScore').innerText = report.totalScore || 80;
+            document.getElementById('evalSummary').innerText = report.summary || '';
+
+            // Scores
+            const scores = report.scores || { clarity: 80, accuracy: 80, interactivity: 80, structure: 80 };
+
+            document.getElementById('scoreClarityText').innerText = `${scores.clarity}%`;
+            document.getElementById('scoreClarityBar').style.width = `${scores.clarity}%`;
+
+            document.getElementById('scoreAccuracyText').innerText = `${scores.accuracy}%`;
+            document.getElementById('scoreAccuracyBar').style.width = `${scores.accuracy}%`;
+
+            document.getElementById('scoreInteractivityText').innerText = `${scores.interactivity}%`;
+            document.getElementById('scoreInteractivityBar').style.width = `${scores.interactivity}%`;
+
+            document.getElementById('scoreStructureText').innerText = `${scores.structure}%`;
+            document.getElementById('scoreStructureBar').style.width = `${scores.structure}%`;
+
+            // Strengths List
+            const strengthsEl = document.getElementById('evalStrengths');
+            strengthsEl.innerHTML = (report.strengths || []).map(s => `<li>${s}</li>`).join('');
+
+            // Improvements List
+            const improvementsEl = document.getElementById('evalImprovements');
+            improvementsEl.innerHTML = (report.improvements || []).map(i => `<li>${i}</li>`).join('');
+
+            // Concepts List
+            const conceptsEl = document.getElementById('evalConcepts');
+            conceptsEl.innerHTML = (report.conceptsCovered || []).map(c => `<div class="flex items-center gap-1.5"><i class="fa-solid fa-check text-blue-500"></i><span>${c}</span></div>`).join('');
+        }
+
+        function closeEvalModal() {
+            document.getElementById('evalModal').classList.add('hidden');
+        }
+
+        // Export Chat Transcript
+        function exportTranscript() {
+            let transcript = `# AI逆授業 対話ログ & レポート\n`;
+            transcript += `テーマ: ${appState.selectedTopic}\n`;
+            transcript += `生徒: ${PERSONAS[appState.selectedPersonaKey].name}\n`;
+            transcript += `日時: ${new Date().toLocaleString('ja-JP')}\n\n`;
+            transcript += `--- 対話履歴 ---\n\n`;
+
+            appState.chatHistory.forEach(msg => {
+                const role = msg.role === 'user' ? '先生（あなた）' : `生徒（${PERSONAS[appState.selectedPersonaKey].name}）`;
+                const text = msg.parts[0].text;
+                transcript += `■ ${role}:\n${text}\n\n`;
+            });
+
+            const blob = new Blob([transcript], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `AI逆授業_${appState.selectedTopic.replace(/\s+/g, '_')}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+
+</html>
