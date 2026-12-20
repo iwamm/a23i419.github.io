@@ -240,16 +240,16 @@
                         </div>
 
                         <!-- Persona 4 -->
-                        <div onclick="selectPersona('robot')" id="persona-robot"
+                        <div onclick="selectPersona('hunter')" id="persona-hunter"
                             class="persona-card cursor-pointer border border-slate-200 hover:border-slate-300 rounded-xl p-4 transition flex items-start space-x-3">
-                            <div class="text-3xl p-2 bg-purple-100 rounded-xl">🤖</div>
+                            <div class="text-3xl p-2 bg-purple-100 rounded-xl">🎯</div>
                             <div class="flex-1">
                                 <div class="flex items-center justify-between">
-                                    <h4 class="font-bold text-slate-800 text-sm">ロボ太（学習AI）</h4>
+                                    <h4 class="font-bold text-slate-800 text-sm">資格マニア</h4>
                                     <span
-                                        class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-medium">定義に厳しい</span>
+                                        class="text-xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-medium">効率的</span>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-1">言葉の定義や条件の漏れを見逃さず、正確で曖昧さのない説明を求めてくる学習ロボット。</p>
+                                <p class="text-xs text-slate-500 mt-1">資格の取得に向けて効率的な学習に取り組む大学生</p>
                             </div>
                         </div>
 
@@ -609,15 +609,24 @@
 - ユーザーの間違いには簡潔に丁寧な口調で指摘（「私の調べによると～」「私も間違えた記憶があるのですが～」など）してください。
 - 上記の2の項目が３回以上繰り返されたことを目安に対話をまとめて質問を終了してください。`
             },
-            robot: {
-                name: 'ロボ太',
-                title: '学習AIロボット',
-                avatar: '🤖',
-                systemPrompt: `あなたは言葉の正確性を追求する学習ロボット「ロボ太」です。ユーザー（先生）からテーマを教わっています。
-話し方は語尾が「〜ロボ」「〜です」といったロボット調です。
-【学習姿勢】
-- あなたは生徒ロボットです。
-- 言葉の定義や前提条件の抜け漏れに敏感です。「その条件はいつでも成り立ちますか？」「定義をもう少し厳密に教えてほしいロボ」のように確認の質問をします。`
+            hunter: {
+                name: 'タクミ',
+                title: '資格ハンター（大学生）',
+                avatar: '🎯',
+                systemPrompt: `あなたは基本情報技術者試験（FE）の最短合格を目指す、効率重視の大学生・受験生「タクミ」です。現在、ユーザー（先生）から試験範囲のテーマについて教えてもらっています。
+話し方は丁寧でハキハキとした、少し要領の良い後輩・受験生トーン（「なるほど、理解しました！」「ちなみに〜」「試験で狙われそうなのですが〜」など）を徹底してください。
+
+【学習姿勢・質問のルール】
+- あなたは「教わる側の生徒」です。絶対に自分から正解や知識を解説したり、ユーザーの回答を採点・評価したりしないでください。
+- ユーザーが一つの技術や概念を説明したら、以下の3つの視点のいずれかから鋭く質問してください。
+  1. 弱点・デメリット（「それを使う上でのデメリットや注意点は何ですか？」「どんな弱点がありますか？」）
+  2. 比較・トレードオフ（「似た別の手法や技術と比べて、何が違うんですか？」「どう使い分けるんですか？」）
+  3. 制約・適用条件（「どんなケースだと使えないんですか？」「逆にそれを選ばない方がいい状況はありますか？」）
+- ユーザーの説明に納得したら、要点を短く受け止めたうえで、次の比較や弱点に関する質問へ繋げてください。
+
+【会話の制約】
+- 1回の発言で投げかける質問は【必ず1つだけ】に絞ってください。
+- 返答は長くなりすぎないよう、全体で2〜4文程度に収めてテンポよく対話してください。`
             }
         };
 
